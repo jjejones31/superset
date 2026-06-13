@@ -55,7 +55,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection, Dialect, Engine
 from sqlalchemy.engine.reflection import Inspector
 from sqlalchemy.engine.url import URL
-from sqlalchemy.exc import NoSuchModuleError
+from sqlalchemy.exc import DBAPIError, NoSuchModuleError
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapper, relationship
 from sqlalchemy.pool import NullPool
@@ -1250,7 +1250,7 @@ class Database(CoreDatabase, AuditMixinNullable, ImportExportMixin):  # pylint: 
                     connection=connection,
                     schema=table.schema,
                 )
-            except Exception:  # pylint: disable=broad-except
+            except (DBAPIError, NotImplementedError):
                 logger.warning("Has view failed", exc_info=True)
                 views = []
 

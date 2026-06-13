@@ -1556,3 +1556,73 @@ def test_database_execute_async_without_options(mocker: MockerFixture) -> None:
     mock_executor_class.assert_called_once_with(database)
     mock_executor.execute_async.assert_called_once_with("SELECT 1", None)
     assert result == mock_handle
+
+
+def test_has_view_unexpected_error_propagates(mocker: MockerFixture) -> None:
+    """Test that has_view lets unexpected exceptions propagate."""
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+
+    from superset.sql.parse import Table
+
+    database = Database(database_name="test_db", sqlalchemy_uri="sqlite://")
+
+    mock_engine = MagicMock()
+    mock_engine.dialect.get_view_names.side_effect = TypeError("unexpected")
+
+    @contextmanager
+    def fake_engine(**kwargs):  # type: ignore
+        yield mock_engine
+
+    mocker.patch.object(database, "get_sqla_engine", side_effect=fake_engine)
+
+    with pytest.raises(TypeError, match="unexpected"):
+        database.has_view(Table("some_view", "public"))
+
+
+def test_has_view_handles_dbapi_error(mocker: MockerFixture) -> None:
+    """Test that has_view catches DBAPIError and returns False."""
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+
+    from sqlalchemy.exc import OperationalError
+
+    from superset.sql.parse import Table
+
+    database = Database(database_name="test_db", sqlalchemy_uri="sqlite://")
+
+    mock_engine = MagicMock()
+    mock_engine.dialect.get_view_names.side_effect = OperationalError(
+        "stmt", {}, Exception("connection refused")
+    )
+
+    @contextmanager
+    def fake_engine(**kwargs):  # type: ignore
+        yield mock_engine
+
+    mocker.patch.object(database, "get_sqla_engine", side_effect=fake_engine)
+
+    assert database.has_view(Table("some_view", "public")) is False
+
+
+def test_has_view_handles_not_implemented_error(mocker: MockerFixture) -> None:
+    """Test that has_view catches NotImplementedError and returns False."""
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+
+    from superset.sql.parse import Table
+
+    database = Database(database_name="test_db", sqlalchemy_uri="sqlite://")
+
+    mock_engine = MagicMock()
+    mock_engine.dialect.get_view_names.side_effect = NotImplementedError(
+        "dialect does not support views"
+    )
+
+    @contextmanager
+    def fake_engine(**kwargs):  # type: ignore
+        yield mock_engine
+
+    mocker.patch.object(database, "get_sqla_engine", side_effect=fake_engine)
+
+    assert database.has_view(Table("some_view", "public")) is False
