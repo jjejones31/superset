@@ -26,6 +26,7 @@ import {
 import { styled } from '@apache-superset/core/theme';
 import { useCallback, useMemo, useState, MouseEvent } from 'react';
 import { Link, useHistory } from 'react-router-dom';
+import type { CellProps } from 'react-table';
 import rison from 'rison';
 import {
   createErrorHandler,
@@ -58,6 +59,7 @@ import handleResourceExport from 'src/utils/export';
 import SubMenu, { ButtonProps, SubMenuProps } from 'src/features/home/SubMenu';
 import { commonMenuData } from 'src/features/home/commonMenuData';
 import { QueryObjectColumns, SavedQueryObject } from 'src/views/CRUD/types';
+import Owner from 'src/types/Owner';
 import { TagTypeEnum } from 'src/components/Tag/TagType';
 import { loadTags } from 'src/components/Tag/utils';
 import { Icons } from '@superset-ui/core/components/Icons';
@@ -66,6 +68,11 @@ import { UserWithPermissionsAndRoles } from 'src/types/bootstrapTypes';
 import SavedQueryPreviewModal from 'src/features/queries/SavedQueryPreviewModal';
 import { findPermission } from 'src/utils/findPermission';
 import { makeUrl } from 'src/utils/pathUtils';
+
+type SavedQueryListRecord = SavedQueryObject & {
+  changed_by?: Owner;
+  tags?: TagType[];
+};
 
 const PAGE_SIZE = 25;
 const PASSWORDS_NEEDED_MESSAGE = t(
@@ -120,13 +127,13 @@ function SavedQueryList({
     fetchData,
     toggleBulkSelect,
     refreshData,
-  } = useListViewResource<SavedQueryObject>(
+  } = useListViewResource<SavedQueryListRecord>(
     'saved_query',
     t('Saved queries'),
     addDangerToast,
   );
-  const { roles } = useSelector<any, UserWithPermissionsAndRoles>(
-    state => state.user,
+  const { roles } = useSelector(
+    (state: { user: UserWithPermissionsAndRoles }) => state.user,
   );
   const canReadTag = findPermission('can_read', 'Tag', roles);
   const [queryCurrentlyDeleting, setQueryCurrentlyDeleting] =
@@ -342,7 +349,9 @@ function SavedQueryList({
           row: {
             original: { id, label },
           },
-        }: any) => <Link to={`/sqllab?savedQueryId=${id}`}>{label}</Link>,
+        }: CellProps<SavedQueryListRecord>) => (
+          <Link to={`/sqllab?savedQueryId=${id}`}>{label}</Link>
+        ),
         id: 'label',
       },
       {
@@ -374,8 +383,8 @@ function SavedQueryList({
           row: {
             original: { sql_tables: tables = [] },
           },
-        }: any) => {
-          const names = tables.map((table: any) => table.table);
+        }: CellProps<SavedQueryListRecord>) => {
+          const names = tables.map(table => table.table);
           const main = names?.shift() || '';
 
           if (names.length) {
@@ -413,7 +422,7 @@ function SavedQueryList({
           row: {
             original: { tags = [] },
           },
-        }: any) => (
+        }: CellProps<SavedQueryListRecord>) => (
           // Only show custom type tags
           <TagsList
             tags={tags.filter(
@@ -435,14 +444,16 @@ function SavedQueryList({
               changed_on_delta_humanized: changedOn,
             },
           },
-        }: any) => <ModifiedInfo user={changedBy} date={changedOn} />,
+        }: CellProps<SavedQueryListRecord>) => (
+          <ModifiedInfo user={changedBy} date={changedOn} />
+        ),
         Header: t('Last modified'),
         accessor: 'changed_on_delta_humanized',
         size: 'xl',
         id: 'changed_on_delta_humanized',
       },
       {
-        Cell: ({ row: { original } }: any) => {
+        Cell: ({ row: { original } }: CellProps<SavedQueryListRecord>) => {
           const handlePreview = () => {
             handleSavedQueryPreview(original.id);
           };
@@ -646,7 +657,7 @@ function SavedQueryList({
             });
           }
           return (
-            <ListView<SavedQueryObject>
+            <ListView<SavedQueryListRecord>
               className="saved_query-list-view"
               columns={columns}
               count={queryCount}
