@@ -561,9 +561,10 @@ const FiltersConfigForm = (
     ],
   );
 
-  // TODO: refreshHandler changes itself because of the dependencies. Needs refactor.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => refreshHandler(), [dependenciesText]);
+  const refreshHandlerRef = useRef(refreshHandler);
+  refreshHandlerRef.current = refreshHandler;
+
+  useEffect(() => refreshHandlerRef.current(), [dependenciesText]);
 
   const newFormData = getFormData({
     datasetId,
