@@ -1556,3 +1556,59 @@ def test_database_execute_async_without_options(mocker: MockerFixture) -> None:
     mock_executor_class.assert_called_once_with(database)
     mock_executor.execute_async.assert_called_once_with("SELECT 1", None)
     assert result == mock_handle
+
+
+def test_function_names_unexpected_error_propagates(mocker: MockerFixture) -> None:
+    """Test that function_names lets unexpected exceptions propagate."""
+    from unittest.mock import MagicMock
+
+    database = Database(database_name="test_db", sqlalchemy_uri="sqlite://")
+
+    mock_spec = MagicMock()
+    mock_spec.get_function_names.side_effect = TypeError("unexpected")
+    mocker.patch.object(
+        type(database),
+        "db_engine_spec",
+        new_callable=lambda: property(lambda self: mock_spec),
+    )
+
+    with pytest.raises(TypeError, match="unexpected"):
+        _ = database.function_names
+
+
+def test_function_names_handles_dbapi_error(mocker: MockerFixture) -> None:
+    """Test that function_names catches DBAPIError and returns []."""
+    from unittest.mock import MagicMock
+
+    from sqlalchemy.exc import OperationalError
+
+    database = Database(database_name="test_db", sqlalchemy_uri="sqlite://")
+
+    mock_spec = MagicMock()
+    mock_spec.get_function_names.side_effect = OperationalError(
+        "stmt", {}, Exception("connection refused")
+    )
+    mocker.patch.object(
+        type(database),
+        "db_engine_spec",
+        new_callable=lambda: property(lambda self: mock_spec),
+    )
+
+    assert database.function_names == []
+
+
+def test_function_names_handles_key_error(mocker: MockerFixture) -> None:
+    """Test that function_names catches KeyError and returns []."""
+    from unittest.mock import MagicMock
+
+    database = Database(database_name="test_db", sqlalchemy_uri="sqlite://")
+
+    mock_spec = MagicMock()
+    mock_spec.get_function_names.side_effect = KeyError("Function")
+    mocker.patch.object(
+        type(database),
+        "db_engine_spec",
+        new_callable=lambda: property(lambda self: mock_spec),
+    )
+
+    assert database.function_names == []
